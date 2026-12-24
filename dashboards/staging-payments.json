@@ -329,7 +329,7 @@
     {
       "type": "stat",
       "title": "Success rate",
-      "description": "Succeeded \u00f7 (succeeded + failed). Cancelled checkouts are excluded because the fan never paid.",
+      "description": "Succeeded \u00f7 (succeeded + failed). Failed means the hold ended without a payment, whether or not a card was declined. Cancelled checkouts are excluded because the fan never paid.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "${postgres}"
@@ -662,7 +662,7 @@
     {
       "type": "stat",
       "title": "Backlog",
-      "description": "Rows needing operator attention across reconciliation, fiscal review, refund recovery and disputes (financial-health collector).",
+      "description": "Rows needing operator attention in every financial queue (financial-health collector). Queues that are part of another one are left out.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -675,7 +675,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "sum(only_chance_financial_backlog_items) or vector(0)",
+          "expr": "sum(only_chance_financial_backlog_items{kind!~\"stripe_reconciliation_new|payout_overdue\"}) or vector(0)",
           "legendFormat": "__auto",
           "range": false,
           "instant": true
@@ -1076,7 +1076,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT label AS \"Check\", n AS \"Count\", oldest AS \"Oldest\" FROM (\n  SELECT 'Finalization pending > 15 min' AS label, count(*) AS n, min(created_at) AS oldest\n    FROM payments WHERE finalization_status IN ('pending', 'processing') AND status = 'succeeded' AND created_at < now() - interval '15 minutes'\n  UNION ALL\n  SELECT 'Flagged for financial review', count(*), min(created_at) FROM payments WHERE requires_financial_review\n  UNION ALL\n  SELECT 'Failed in the last 24 h', count(*), min(created_at)\n    FROM payments WHERE status = 'failed' AND created_at > now() - interval '24 hours'\n  UNION ALL\n  SELECT 'Refund recovery not settled', count(*), min(refund_recovery_updated_at)\n    FROM payments WHERE refund_recovery_status IS NOT NULL AND refund_recovery_status NOT IN ('not_required', 'succeeded')\n) s ORDER BY n DESC"
+          "rawSql": "SELECT label AS \"Check\", n AS \"Count\", oldest AS \"Oldest\" FROM (\n  SELECT 'Paid, booking not confirmed > 10 min' AS label, count(*) AS n, min(created_at) AS oldest\n    FROM stripe_events WHERE event_type = 'payment_intent.succeeded' AND status <> 'processed'\n      AND acknowledged_at IS NULL AND created_at < now() - interval '10 minutes'\n  UNION ALL\n  SELECT 'Flagged for financial review', count(*), min(created_at) FROM payments WHERE requires_financial_review\n  UNION ALL\n  SELECT 'Card declined in the last 24 h, not paid', count(*), min(last_declined_at)\n    FROM payments WHERE last_declined_at > now() - interval '24 hours' AND status NOT IN ('succeeded', 'refunded')\n  UNION ALL\n  SELECT 'Hold ended unpaid in the last 24 h', count(*), min(created_at)\n    FROM payments WHERE status = 'failed' AND created_at > now() - interval '24 hours'\n  UNION ALL\n  SELECT 'Refund recovery not settled', count(*), min(refund_recovery_updated_at)\n    FROM payments WHERE refund_recovery_status IS NOT NULL AND refund_recovery_status NOT IN ('not_required', 'succeeded')\n) s ORDER BY n DESC"
         }
       ],
       "fieldConfig": {
@@ -2372,7 +2372,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "count((max by (cronjob) (kube_cronjob_status_last_schedule_time{namespace=\"${env}-ns\", cronjob=~\"${env}-api-(refund-dispatch|invoicing-dispatch|stripe-webhook-dispatch|stripe-reconciliation|financial-health|reservation-expiry|connect-account-sync)\"}) - max by (cronjob) (kube_cronjob_status_last_successful_time{namespace=\"${env}-ns\", cronjob=~\"${env}-api-(refund-dispatch|invoicing-dispatch|stripe-webhook-dispatch|stripe-reconciliation|financial-health|reservation-expiry|connect-account-sync)\"})) > 900) or vector(0)",
+          "expr": "count((max by (cronjob) (kube_cronjob_status_last_schedule_time{namespace=\"${env}-ns\", cronjob=~\"${env}-api-(refund-dispatch|invoicing-dispatch|stripe-webhook-dispatch|stripe-reconciliation|financial-health|reservation-expiry|connect-account-sync|integration-reconciliation)\"}) - max by (cronjob) (kube_cronjob_status_last_successful_time{namespace=\"${env}-ns\", cronjob=~\"${env}-api-(refund-dispatch|invoicing-dispatch|stripe-webhook-dispatch|stripe-reconciliation|financial-health|reservation-expiry|connect-account-sync|integration-reconciliation)\"})) > 900) or vector(0)",
           "legendFormat": "__auto",
           "range": false,
           "instant": true
