@@ -1197,7 +1197,7 @@
     {
       "type": "timeseries",
       "title": "Time since last success",
-      "description": "Seconds since each payment CronJob last succeeded. The dispatchers and reservation expiry run every minute and alert at 900 s, integration reconciliation every 15 minutes (3,600 s), account sync hourly (9,000 s) and Stripe reconciliation nightly (100,800 s).",
+      "description": "Seconds since each payment CronJob last succeeded. The dispatchers and reservation expiry run every minute and alert at 900 s, integration reconciliation every 15 minutes (3,600 s), account sync hourly (9,000 s) and Stripe reconciliation nightly (100,800 s). Paused jobs are left out.",
       "id": 12,
       "datasource": {
         "type": "prometheus",
@@ -1216,7 +1216,7 @@
             "uid": "${datasource}"
           },
           "editorMode": "code",
-          "expr": "(time() - (max by (namespace, cronjob) (kube_cronjob_status_last_successful_time{namespace=~\"$namespace\", cronjob=~\"${env}-api-(refund-dispatch|invoicing-dispatch|stripe-webhook-dispatch|stripe-reconciliation|financial-health|reservation-expiry|connect-account-sync|integration-reconciliation)\"}) or max by (namespace, cronjob) (kube_cronjob_created{namespace=~\"$namespace\", cronjob=~\"${env}-api-(refund-dispatch|invoicing-dispatch|stripe-webhook-dispatch|stripe-reconciliation|financial-health|reservation-expiry|connect-account-sync|integration-reconciliation)\"})))",
+          "expr": "(time() - (max by (namespace, cronjob) (kube_cronjob_status_last_successful_time{namespace=~\"$namespace\", cronjob=~\"${env}-api-(refund-dispatch|invoicing-dispatch|stripe-webhook-dispatch|stripe-reconciliation|financial-health|reservation-expiry|connect-account-sync|integration-reconciliation)\"}) or max by (namespace, cronjob) (kube_cronjob_created{namespace=~\"$namespace\", cronjob=~\"${env}-api-(refund-dispatch|invoicing-dispatch|stripe-webhook-dispatch|stripe-reconciliation|financial-health|reservation-expiry|connect-account-sync|integration-reconciliation)\"}))) unless on (namespace, cronjob) (max by (namespace, cronjob) (kube_cronjob_spec_suspend{namespace=~\"$namespace\"}) == 1)",
           "refId": "A",
           "range": true,
           "instant": false,
